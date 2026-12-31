@@ -20,7 +20,7 @@ use crate::location;
 use crate::theme::{self, Palette};
 use crate::net;
 use crate::widgets::{self, Icon};
-use eframe::egui::{self, RichText, Rounding, Sense, Stroke};
+use eframe::egui::{self, RichText, Rounding, Sense};
 use editor::Editor;
 use settings::Section;
 use updates::{UpdateState, Updates};
@@ -254,6 +254,11 @@ impl eframe::App for App {
             }
         }
         self.handle_events();
+        // Keep an instance selected (the most recently played) so Launch and Enter are always ready.
+        if self.selected.as_deref().and_then(|id| self.instance(id)).is_none() {
+            let recent = self.instances.iter().filter(|i| i.last_played > 0).max_by_key(|i| i.last_played);
+            self.selected = recent.or_else(|| self.instances.first()).map(|i| i.id.clone());
+        }
 
         if self.location_error.is_some() {
             self.recovery_dialog(ctx);
@@ -276,9 +281,24 @@ impl eframe::App for App {
         let dialog = self.create.is_some() || self.edit.is_some() || self.settings_draft.is_some() || self.updates.prompt || self.icon_picker.is_some() || self.rename_draft.is_some()
             || self.group_draft.is_some() || self.confirm_delete.is_some() || self.location_confirm.is_some()
             || self.alert.is_some();
+        if !dialog {
+            // Ctrl+F focuses the search field, Ctrl+N starts a new instance, Esc clears the search.
+            let command = ctx.input(|i| i.modifiers.command);
+            if command && ctx.input(|i| i.key_pressed(egui::Key::F)) {
+                ctx.memory_mut(|m| m.request_focus(widgets::search_id()));
+            }
+            if command && ctx.input(|i| i.key_pressed(egui::Key::N)) {
+                self.open_create();
+            }
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !self.search.is_empty() {
+                self.search.clear();
+            }
+        }
         if !dialog && !ctx.wants_keyboard_input() {
+            // Enter on a focused button presses that button, so it must not also launch.
+            let focused = ctx.memory(|m| m.focused().is_some());
             if let Some(id) = self.selected.clone() {
-                if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
+                if !focused && ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
                     self.launch(&id);
                 }
                 if ctx.input(|i| i.key_pressed(egui::Key::Delete)) {

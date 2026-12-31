@@ -1,9 +1,14 @@
-//! Painted widgets for the main window: pixel icons, instance tiles, toolbar buttons
+//! Painted widgets for the main window: pixel icons, cards, toolbar controls
 //! and group headers. Everything is drawn at runtime, so there are no image assets.
+
+mod card;
+mod controls;
+pub use card::*;
+pub use controls::*;
 
 use crate::data::IconStyle;
 use crate::theme::{self, Palette};
-use eframe::egui::{self, text::LayoutJob, Align, Color32, FontId, Rect, Response, Rounding, Sense, Stroke};
+use eframe::egui::{self, Color32, FontId, Rect, Response, Rounding, Sense, Stroke};
 
 /// Built-in instance icons: name, the three colours of its art, and the art itself.
 /// In the art `a`, `b` and `c` pick a colour and `.` is left empty.
@@ -132,49 +137,17 @@ pub fn block_icon(painter: &egui::Painter, rect: Rect) {
     pixels(painter, rect, &BLOCK, Color32::from_rgb(0x80, 0x88, 0x40));
 }
 
-/// One square of the instance grid: icon on top, name centered below.
-pub fn tile(ui: &mut egui::Ui, p: &Palette, name: &str, face: &Face, side: f32, selected: bool, running: bool) -> Response {
-    let size = egui::vec2(side + 64.0, side + 60.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, selected, name));
-    if !ui.is_rect_visible(rect) {
-        return response;
-    }
-    let painter = ui.painter();
-    if response.hovered() || response.has_focus() {
-        painter.rect_filled(rect, Rounding::same(8.0), p.hover);
-    }
-
-    let icon = Rect::from_center_size(egui::pos2(rect.center().x, rect.min.y + 10.0 + side / 2.0), egui::vec2(side, side));
-    face.paint(painter, icon);
-    if selected {
-        painter.rect_stroke(icon.expand(4.0), Rounding::same(8.0), Stroke::new(2.0_f32, p.accent));
-    }
-    if running {
-        painter.circle_filled(icon.right_bottom(), 6.0, p.accent);
-        painter.circle_stroke(icon.right_bottom(), 6.0, Stroke::new(2.0_f32, p.background));
-    }
-
-    let color = if selected { p.ink } else { p.text };
-    let mut job = LayoutJob::simple(name.to_owned(), FontId::proportional(12.5), color, size.x - 14.0);
-    job.wrap.max_rows = 2;
-    job.halign = Align::Center;
-    let galley = ui.fonts(|f| f.layout_job(job));
-    let pos = egui::pos2(rect.center().x, rect.min.y + side + 20.0);
-    if selected {
-        let label = galley.rect.translate(pos.to_vec2()).expand2(egui::vec2(6.0, 2.0));
-        painter.rect_filled(label, Rounding::same(4.0), p.accent);
-    }
-    painter.galley(pos, galley, color);
-    response
-}
-
-/// Collapsible group title with a hairline running to the edge.
-pub fn group_header(ui: &mut egui::Ui, p: &Palette, name: &str, open: bool) -> Response {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), Sense::click());
+/// Collapsible group title with a count badge and a hairline running to the edge.
+pub fn group_header(ui: &mut egui::Ui, p: &Palette, name: &str, open: bool, count: usize) -> Response {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.0), Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::CollapsingHeader, true, name));
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let painter = ui.painter();
-    let color = if response.hovered() || response.has_focus() { p.text } else { p.muted };
+    let hot = response.hovered() || response.has_focus();
+    if hot {
+        painter.rect_filled(rect, Rounding::same(6.0), p.hover);
+    }
+    let color = if hot { p.text } else { p.muted };
     let c = egui::pos2(rect.min.x + 10.0, rect.center().y);
     let chevron = if open {
         [c + egui::vec2(-4.0, -2.0), c + egui::vec2(0.0, 2.0), c + egui::vec2(4.0, -2.0)]
@@ -189,13 +162,21 @@ pub fn group_header(ui: &mut egui::Ui, p: &Palette, name: &str, open: bool) -> R
         FontId::proportional(12.5),
         color,
     );
-    painter.hline((text.max.x + 10.0)..=(rect.max.x - 4.0), rect.center().y, Stroke::new(1.0_f32, p.border));
+    let badge = painter.layout_no_wrap(count.to_string(), FontId::proportional(11.0), p.muted);
+    let pill = Rect::from_min_size(
+        egui::pos2(text.max.x + 8.0, rect.center().y - 9.0),
+        egui::vec2(badge.size().x + 12.0, 18.0),
+    );
+    painter.rect_filled(pill, Rounding::same(9.0), theme::blend(p.background, p.text, 0.10));
+    let pos = egui::pos2(pill.center().x - badge.size().x / 2.0, pill.center().y - badge.size().y / 2.0);
+    painter.galley(pos, badge, p.muted);
+    painter.hline((pill.max.x + 10.0)..=(rect.max.x - 4.0), rect.center().y, Stroke::new(1.0_f32, p.border));
     response
 }
 
 #[derive(Clone, Copy)]
 pub enum Icon {
-    Add,
+    Search,
     Folder,
     Settings,
     Console,
@@ -246,7 +227,7 @@ fn styled_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32, 
         IconStyle::Tiles if picture => draw_icon(painter, rect, icon, color),
         IconStyle::Tiles => {
             let fill = rgb(match icon {
-                Icon::Add => 0x7fc242,
+                Icon::Search => 0x9aa7b4,
                 Icon::Folder => 0xf2b84b,
                 Icon::Settings => 0x9aa7b4,
                 Icon::Console | Icon::Logs => 0x6fd3c1,
@@ -270,10 +251,9 @@ fn draw_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
     let line = Stroke::new(1.6_f32, color);
     let at = |x: f32, y: f32| rect.min + egui::vec2(x * rect.width(), y * rect.height());
     match icon {
-        Icon::Add => {
-            painter.rect_stroke(rect.shrink(1.0), Rounding::same(3.0), line);
-            painter.line_segment([at(0.5, 0.28), at(0.5, 0.72)], line);
-            painter.line_segment([at(0.28, 0.5), at(0.72, 0.5)], line);
+        Icon::Search => {
+            painter.circle_stroke(at(0.42, 0.42), rect.width() * 0.3, line);
+            painter.line_segment([at(0.64, 0.64), at(0.92, 0.92)], line);
         }
         Icon::Folder => {
             let outline = vec![at(0.05, 0.18), at(0.4, 0.18), at(0.52, 0.32), at(0.95, 0.32), at(0.95, 0.85), at(0.05, 0.85)];
@@ -348,25 +328,6 @@ fn draw_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.circle_filled(at(0.68, 0.32), 1.8, color);
         }
     }
-}
-
-/// Flat toolbar button: icon then label, lit only on hover.
-pub fn tool_button(ui: &mut egui::Ui, p: &Palette, icon: Icon, label: &str) -> Response {
-    let galley = ui.painter().layout_no_wrap(label.to_owned(), FontId::proportional(13.0), p.text);
-    let size = egui::vec2(galley.size().x + 44.0, 32.0);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
-    let hot = response.hovered() || response.has_focus();
-    if hot {
-        ui.painter().rect_filled(rect, Rounding::same(7.0), p.hover);
-    }
-    let edge = if hot { p.accent } else { theme::outline(p) };
-    ui.painter().rect_stroke(rect.shrink(0.5), Rounding::same(7.0), Stroke::new(1.0_f32, edge));
-    let icon_rect = Rect::from_center_size(egui::pos2(rect.min.x + 18.0, rect.center().y), egui::vec2(16.0, 16.0));
-    styled_icon(ui.painter(), icon_rect, icon, p.accent, false, p);
-    let text_pos = egui::pos2(rect.min.x + 34.0, rect.center().y - galley.size().y / 2.0);
-    ui.painter().galley(text_pos, galley, p.text);
-    response
 }
 
 /// "13h 13min"

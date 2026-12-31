@@ -48,7 +48,7 @@ fn luminance(c: Color32) -> f32 {
 }
 
 /// `a` moved the fraction `t` of the way to `b`.
-fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+pub fn blend(a: Color32, b: Color32, t: f32) -> Color32 {
     let lerp = |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8;
     Color32::from_rgb(lerp(a.r(), b.r()), lerp(a.g(), b.g()), lerp(a.b(), b.b()))
 }
@@ -66,10 +66,10 @@ fn customised(theme: &str, accent: &str, background: &str) -> Palette {
         let fg = if luminance(bg) > 0.42 { Color32::from_rgb(0x14, 0x18, 0x16) } else { Color32::from_rgb(0xf2, 0xf4, 0xf3) };
         p.background = bg;
         p.panel = bg;
-        p.field = mix(bg, fg, 0.06);
-        p.hover = mix(bg, fg, 0.12);
-        p.border = mix(bg, fg, 0.15);
-        p.muted = mix(bg, fg, 0.6);
+        p.field = blend(bg, fg, 0.06);
+        p.hover = blend(bg, fg, 0.12);
+        p.border = blend(bg, fg, 0.15);
+        p.muted = blend(bg, fg, 0.6);
         p.text = fg;
     }
     if let Some(accent) = parse_hex(accent) {
@@ -81,7 +81,7 @@ fn customised(theme: &str, accent: &str, background: &str) -> Palette {
 
 /// The border drawn around hand-painted controls.
 pub fn outline(p: &Palette) -> Color32 {
-    mix(p.background, p.text, 0.24)
+    blend(p.background, p.text, 0.24)
 }
 
 pub fn palette() -> Palette {
@@ -164,6 +164,7 @@ pub fn apply(ctx: &egui::Context, s: &Settings) {
     v.window_fill = p.background;
     v.window_stroke = Stroke::new(1.0_f32,p.border);
     v.window_rounding = Rounding::same(10.0);
+    v.menu_rounding = Rounding::same(10.0);
     v.window_shadow = Shadow::NONE;
     v.popup_shadow = Shadow::NONE;
     v.window_highlight_topmost = false;
@@ -185,7 +186,7 @@ pub fn apply(ctx: &egui::Context, s: &Settings) {
         w.bg_fill = p.muted.gamma_multiply(0.35);
         w.weak_bg_fill = Color32::TRANSPARENT;
         // Every control is outlined, so it reads as something to press.
-        w.bg_stroke = Stroke::new(1.0_f32, mix(p.background, p.text, 0.24));
+        w.bg_stroke = Stroke::new(1.0_f32, blend(p.background, p.text, 0.24));
         w.fg_stroke = Stroke::new(1.0_f32, p.text);
     }
     v.widgets.hovered.weak_bg_fill = p.hover;
