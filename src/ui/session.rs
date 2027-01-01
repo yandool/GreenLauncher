@@ -1,4 +1,5 @@
 use super::*;
+use crate::notifications::{Action, ActionKind, Level};
 
 /// Only lays out the visible lines, so long logs stay fast.
 pub(crate) fn log_view(ui: &mut egui::Ui, text: &str, height: f32, p: &Palette) {
@@ -34,15 +35,24 @@ impl App {
         let Some(inst) = self.instance(id).cloned() else { return };
         if matches!(self.updates.state, UpdateState::Installing(_)) {
             self.alert = Some("Wait for the update to finish.".into());
+            self.notifications.push_silent(Level::Warning, "Launch blocked", "Wait for the update to finish.");
             return;
         }
         if self.running.contains_key(id) {
             self.alert = Some("Instance is already running.".into());
+            self.notifications.push_silent(Level::Warning, "Already running", format!("{} is already running.", inst.name));
             return;
         }
         let wanted = self.accounts.iter().find(|a| a.username == inst.overrides.account);
         let Some(account) = wanted.or_else(|| self.accounts.first()).cloned() else {
             self.alert = Some("No account configured. Add an account first.".into());
+            self.notifications.push_action(
+                "",
+                Level::Warning,
+                "No account configured",
+                "Add an account first to launch a game.",
+                vec![Action::new("Add account", ActionKind::OpenSettingsAccounts)],
+            );
             self.open_settings(Section::Accounts);
             return;
         };
@@ -89,6 +99,8 @@ impl App {
                     if self.sessions.get(&id).is_some_and(|s| s.minimize_on_launch) {
                         self.ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Minimized(true));
                     }
+                    let name = self.instance(&id).map_or_else(|| id.clone(), |i| i.name.clone());
+                    self.notifications.push_silent(Level::Info, "Game launched", format!("{name} is now running."));
                     self.started.insert(id, true);
                     self.console.status = "Game running".into();
                 }
@@ -98,6 +110,17 @@ impl App {
                     reload(&mut self.instances);
                     self.console.status = if code == 0 { "Idle".into() } else { "Game crashed".into() };
                     let crashed = code != 0;
+                    if crashed {
+                        self.notifications.push_action(
+                            "",
+                            Level::Error,
+                            "Game crashed",
+                            format!("{name} exited with code {code}. Check the console for details."),
+                            vec![Action::new("Open console", ActionKind::OpenConsole)],
+                        );
+                    } else {
+                        self.notifications.push_silent(Level::Success, "Game closed", format!("{name} exited normally."));
+                    }
                     let session = self.sessions.remove(&id).unwrap_or_else(|| self.settings.clone());
                     if session.minimize_on_launch && self.running.is_empty() {
                         self.ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Minimized(false));
@@ -117,6 +140,13 @@ impl App {
                     self.started.remove(&id);
                     self.console.status = "Launch failed".into();
                     self.show_console(&format!("{name} (launch failed)"));
+                    self.notifications.push_action(
+                        "",
+                        Level::Error,
+                        "Launch failed",
+                        format!("{name}: {error}"),
+                        vec![Action::new("Open console", ActionKind::OpenConsole)],
+                    );
                     self.alert = Some(format!("Launch failed: {error}"));
                 }
             }

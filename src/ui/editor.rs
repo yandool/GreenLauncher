@@ -12,6 +12,7 @@ use crate::folders;
 use crate::game::{self, VersionEntry};
 use crate::icons::Source;
 use crate::modrinth::{self, Kind, Local, Target, Version};
+use crate::notifications::Level;
 use crate::theme::Palette;
 use crate::widgets::{self, Icon};
 use eframe::egui::{self, RichText, Sense};
@@ -278,12 +279,23 @@ impl App {
 
     /// Runs file work for the instance; the returned string becomes the status.
     pub(super) fn editor_task(&mut self, d: &mut Editor, message: impl Into<String>, work: impl FnOnce() -> Result<String, String> + Send + 'static) {
+        let message = message.into();
+        let title = task_title(&message);
+        let inst_name = self.instance(&d.id).map_or_else(|| "Instance".to_owned(), |i| i.name.clone());
         d.busy = true;
-        d.status = message.into();
+        d.status = message;
         self.spawn(move || {
             let result = work();
             Box::new(move |app: &mut App| {
                 super::reload(&mut app.instances);
+                match &result {
+                    Ok(done) => {
+                        app.notifications.push(Level::Success, title, format!("{inst_name}: {done}"));
+                    }
+                    Err(e) => {
+                        app.notifications.push(Level::Error, "Task failed", format!("{inst_name}: {e}"));
+                    }
+                }
                 if let Some(d) = app.edit.as_mut() {
                     d.busy = false;
                     d.invalidate();
@@ -294,5 +306,26 @@ impl App {
                 }
             })
         });
+    }
+}
+
+/// A short notification title for the message shown while an instance task runs.
+fn task_title(message: &str) -> &'static str {
+    if message.starts_with("Downloading") {
+        "Download complete"
+    } else if message.starts_with("Installing") {
+        "Install complete"
+    } else if message.starts_with("Checking") {
+        "Files checked"
+    } else if message.starts_with("Switching folder") {
+        "Folder changed"
+    } else if message.starts_with("Restoring") {
+        "Default folder restored"
+    } else if message.starts_with("Switching") {
+        "Version changed"
+    } else if message.starts_with("Importing") {
+        "Import complete"
+    } else {
+        "Task complete"
     }
 }

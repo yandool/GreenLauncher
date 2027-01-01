@@ -11,6 +11,7 @@ use super::{open_folder, App, LocationConfirm};
 use crate::data::{self, Behaviour, Commands, GameWindow, IconStyle, Instance, Loader, Memory, ProxyType, Settings, SortBy, TileSize};
 use crate::location;
 use crate::net;
+use crate::notifications::Level;
 use crate::theme::{self, Palette};
 use crate::update;
 use crate::widgets::{self, Face, Icon};
@@ -228,7 +229,11 @@ impl App {
             let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if ui.button("Add offline account").clicked() || enter {
                 match data::add_offline(&mut self.accounts, &self.new_account) {
-                    Ok(()) => self.new_account.clear(),
+                    Ok(()) => {
+                        let name = self.new_account.trim().to_owned();
+                        self.new_account.clear();
+                        self.notifications.toast(Level::Success, "Account added", format!("{name} is ready to play."));
+                    }
                     Err(e) => self.alert = Some(e),
                 }
             }

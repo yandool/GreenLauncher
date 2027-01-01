@@ -180,6 +180,11 @@ pub enum Icon {
     Folder,
     Settings,
     Console,
+    Bell,
+    Info,
+    Success,
+    Alert,
+    Trash,
     Head,
     Version,
     Mods,
@@ -229,6 +234,7 @@ fn styled_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32, 
             let fill = rgb(match icon {
                 Icon::Search => 0x9aa7b4,
                 Icon::Folder => 0xf2b84b,
+                Icon::Bell => 0xf2cf3d,
                 Icon::Settings => 0x9aa7b4,
                 Icon::Console | Icon::Logs => 0x6fd3c1,
                 Icon::Mods => 0xff7a6b,
@@ -247,7 +253,7 @@ fn styled_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32, 
     }
 }
 
-fn draw_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
+pub(crate) fn draw_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
     let line = Stroke::new(1.6_f32, color);
     let at = |x: f32, y: f32| rect.min + egui::vec2(x * rect.width(), y * rect.height());
     match icon {
@@ -269,6 +275,46 @@ fn draw_icon(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             painter.rect_stroke(rect.shrink(1.0), Rounding::same(3.0), line);
             painter.add(egui::Shape::line(vec![at(0.24, 0.32), at(0.44, 0.5), at(0.24, 0.68)], line));
             painter.line_segment([at(0.52, 0.7), at(0.76, 0.7)], line);
+        }
+        Icon::Bell => {
+            let body = vec![
+                at(0.14, 0.74),
+                at(0.26, 0.62),
+                at(0.26, 0.42),
+                at(0.34, 0.26),
+                at(0.5, 0.18),
+                at(0.66, 0.26),
+                at(0.74, 0.42),
+                at(0.74, 0.62),
+                at(0.86, 0.74),
+                at(0.14, 0.74),
+            ];
+            painter.add(egui::Shape::line(body, line));
+            painter.circle_stroke(at(0.5, 0.14), 1.6, line);
+            painter.circle_filled(at(0.5, 0.85), 2.0, color);
+        }
+        Icon::Info => {
+            painter.circle_stroke(rect.center(), rect.width() * 0.42, line);
+            painter.circle_filled(at(0.5, 0.3), 1.4, color);
+            painter.line_segment([at(0.5, 0.44), at(0.5, 0.72)], line);
+        }
+        Icon::Success => {
+            painter.circle_stroke(rect.center(), rect.width() * 0.42, line);
+            painter.add(egui::Shape::line(vec![at(0.3, 0.52), at(0.44, 0.66), at(0.72, 0.36)], line));
+        }
+        Icon::Alert => {
+            let tri = vec![at(0.5, 0.1), at(0.94, 0.88), at(0.06, 0.88)];
+            painter.add(egui::Shape::closed_line(tri, line));
+            painter.line_segment([at(0.5, 0.38), at(0.5, 0.62)], line);
+            painter.circle_filled(at(0.5, 0.75), 1.5, color);
+        }
+        Icon::Trash => {
+            painter.line_segment([at(0.12, 0.24), at(0.88, 0.24)], line);
+            painter.add(egui::Shape::line(vec![at(0.36, 0.24), at(0.36, 0.12), at(0.64, 0.12), at(0.64, 0.24)], line));
+            painter.add(egui::Shape::line(vec![at(0.22, 0.24), at(0.28, 0.9), at(0.72, 0.9), at(0.78, 0.24)], line));
+            for x in [0.4, 0.6] {
+                painter.line_segment([at(x, 0.4), at(x, 0.76)], line);
+            }
         }
         Icon::Head => pixels(painter, rect, &HEAD, Color32::from_rgb(0x8a, 0x62, 0x48)),
         Icon::Brush => {

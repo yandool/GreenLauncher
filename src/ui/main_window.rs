@@ -1,4 +1,5 @@
 use super::*;
+use crate::notifications::Level;
 
 const SIDE_WIDTH: f32 = 232.0;
 
@@ -28,10 +29,12 @@ impl App {
             ui.close_menu();
         }
         if ui.button("Create shortcut").clicked() {
-            self.alert = Some(match launch::create_shortcut(inst) {
-                Ok(()) => "Shortcut created on the desktop.".into(),
-                Err(e) => format!("Shortcut failed: {e}"),
-            });
+            match launch::create_shortcut(inst) {
+                Ok(()) => {
+                    self.notifications.toast(Level::Success, "Shortcut created", format!("{} is now on the desktop.", inst.name));
+                }
+                Err(e) => self.alert = Some(format!("Shortcut failed: {e}")),
+            }
             ui.close_menu();
         }
         if ui.button("Delete").clicked() {
@@ -55,12 +58,33 @@ impl App {
             ui.close_menu();
         }
         if ui.button("Create shortcut").clicked() {
-            self.alert = Some(match launch::create_shortcut(inst) {
-                Ok(()) => "Shortcut created on the desktop.".into(),
-                Err(e) => format!("Shortcut failed: {e}"),
-            });
+            match launch::create_shortcut(inst) {
+                Ok(()) => {
+                    self.notifications.toast(Level::Success, "Shortcut created", format!("{} is now on the desktop.", inst.name));
+                }
+                Err(e) => self.alert = Some(format!("Shortcut failed: {e}")),
+            }
             ui.close_menu();
         }
+        if ui.button("Open console").clicked() {
+            self.show_console("log");
+            ui.close_menu();
+        }
+        ui.menu_button("Folders", |ui| {
+            for (label, path) in [
+                ("Instance folder", inst.minecraft_dir()),
+                ("Instances", data::instances_dir()),
+                ("Java runtimes", data::runtimes_dir()),
+                ("Launcher data", data::launcher_dir()),
+            ] {
+                if ui.button(label).clicked() {
+                    if let Err(e) = open_folder(path) {
+                        self.alert = Some(format!("Could not open folder: {e}"));
+                    }
+                    ui.close_menu();
+                }
+            }
+        });
         ui.separator();
         if ui.button(RichText::new("Delete").color(theme::palette().danger)).clicked() {
             self.confirm_delete = Some(inst.id.clone());
@@ -95,8 +119,8 @@ impl App {
             egui::Image::new(&self.logo).paint_at(ui, logo);
             ui.add(egui::Label::new(RichText::new("GreenLauncher").strong().size(15.0)).selectable(false));
             ui.add_space(8.0);
-            // Leave room on the right for the account chip and the three icon buttons.
-            let width = (ui.available_width() - 290.0).clamp(110.0, 240.0);
+            // Leave room on the right for the account chip, bell and settings button.
+            let width = (ui.available_width() - 220.0).clamp(110.0, 240.0);
             widgets::search_box(ui, p, &mut self.search, width);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 4.0;
@@ -104,37 +128,12 @@ impl App {
                 if widgets::account_chip(ui, p, account).clicked() {
                     self.open_settings(Section::Accounts);
                 }
-                ui.add_space(4.0);
+                ui.add_space(2.0);
+                self.notification_button(ui, p);
                 if widgets::icon_button(ui, p, Icon::Settings, "Settings").clicked() {
                     self.open_settings(Section::General);
                 }
-                if widgets::icon_button(ui, p, Icon::Console, "Console").clicked() {
-                    self.show_console("log");
-                }
-                self.folders_button(ui, p);
             });
-        });
-    }
-
-    fn folders_button(&mut self, ui: &mut egui::Ui, p: &Palette) {
-        let folders = widgets::icon_button(ui, p, Icon::Folder, "Open folders");
-        let popup = ui.make_persistent_id("folders");
-        if folders.clicked() {
-            ui.memory_mut(|m| m.toggle_popup(popup));
-        }
-        egui::popup_below_widget(ui, popup, &folders, egui::PopupCloseBehavior::CloseOnClick, |ui| {
-            ui.set_min_width(170.0);
-            for (label, path) in [
-                ("Instances", data::instances_dir()),
-                ("Java runtimes", data::runtimes_dir()),
-                ("Launcher data", data::launcher_dir()),
-            ] {
-                if ui.button(label).clicked() {
-                    if let Err(e) = open_folder(path) {
-                        self.alert = Some(format!("Could not open folder: {e}"));
-                    }
-                }
-            }
         });
     }
 

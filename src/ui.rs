@@ -11,6 +11,7 @@ use crate::icons::Icons;
 mod browser;
 mod editor;
 mod looks;
+mod notifications;
 mod settings;
 mod updates;
 
@@ -19,6 +20,7 @@ use crate::launch::{self, ChildSlot, Event};
 use crate::location;
 use crate::theme::{self, Palette};
 use crate::net;
+use crate::notifications::Notifications;
 use crate::widgets::{self, Icon};
 use eframe::egui::{self, RichText, Rounding, Sense};
 use editor::Editor;
@@ -94,6 +96,7 @@ pub struct App {
     sessions: HashMap<String, Settings>,
     settings_section: Section,
     updates: Updates,
+    notifications: Notifications,
     logo: egui::TextureHandle,
     /// Instance whose icon is being chosen.
     icon_picker: Option<String>,
@@ -158,6 +161,7 @@ impl App {
             sessions: HashMap::new(),
             settings_section: Section::General,
             updates: Updates::default(),
+            notifications: Notifications::default(),
             logo: load_logo(&cc.egui_ctx),
             icon_picker: None,
             rename_draft: None,
@@ -280,7 +284,7 @@ impl eframe::App for App {
         // Enter launches and Delete removes, unless a text field or dialog has the focus.
         let dialog = self.create.is_some() || self.edit.is_some() || self.settings_draft.is_some() || self.updates.prompt || self.icon_picker.is_some() || self.rename_draft.is_some()
             || self.group_draft.is_some() || self.confirm_delete.is_some() || self.location_confirm.is_some()
-            || self.alert.is_some();
+            || self.alert.is_some() || self.notifications.center_open();
         if !dialog {
             // Ctrl+F focuses the search field, Ctrl+N starts a new instance, Esc clears the search.
             let command = ctx.input(|i| i.modifiers.command);
@@ -290,7 +294,7 @@ impl eframe::App for App {
             if command && ctx.input(|i| i.key_pressed(egui::Key::N)) {
                 self.open_create();
             }
-            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !self.search.is_empty() {
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !self.search.is_empty() && !self.notifications.center_open() {
                 self.search.clear();
             }
         }
@@ -319,6 +323,8 @@ impl eframe::App for App {
             self.update_prompt(ctx);
         }
         self.alert_dialog(ctx);
+        let p = theme::palette();
+        self.toast_stack(ctx, &p);
         self.console_window(ctx);
         // Picks up playtime saved by running games.
         if !self.running.is_empty() {

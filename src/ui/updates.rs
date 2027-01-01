@@ -1,6 +1,7 @@
 //! Asking about a newer release and installing it with one click.
 
 use super::App;
+use crate::notifications::{Action, ActionKind, Level};
 use crate::theme;
 use crate::update::{self, Release};
 use eframe::egui::{self, RichText};
@@ -35,11 +36,27 @@ impl App {
             Box::new(move |app: &mut App| {
                 app.updates.state = match result {
                     Ok(Some(release)) => {
+                        let key = format!("update-{}", release.version);
+                        app.notifications.push_action(
+                            &key,
+                            Level::Info,
+                            "Update available",
+                            format!("GreenLauncher {} is available. You have {}.", release.version, update::CURRENT),
+                            vec![Action::new("Show update", ActionKind::ShowUpdate)],
+                        );
                         app.updates.prompt = manual || app.settings.skipped_version != release.version;
                         UpdateState::Available(release)
                     }
-                    Ok(None) => UpdateState::UpToDate,
-                    Err(e) if manual => UpdateState::Failed(format!("Could not check for updates: {e}")),
+                    Ok(None) => {
+                        if manual {
+                            app.notifications.toast(Level::Success, "Up to date", format!("GreenLauncher {} is the latest version.", update::CURRENT));
+                        }
+                        UpdateState::UpToDate
+                    }
+                    Err(e) if manual => {
+                        app.notifications.toast(Level::Error, "Update check failed", e.clone());
+                        UpdateState::Failed(format!("Could not check for updates: {e}"))
+                    }
                     // Being offline at startup is not worth a message.
                     Err(_) => UpdateState::Idle,
                 }
@@ -77,6 +94,7 @@ impl App {
                     app.ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
                 }
                 Err(e) => {
+                    app.notifications.toast(Level::Error, "Update failed", e.clone());
                     app.updates.error = Some(e);
                     app.updates.state = UpdateState::Available(release);
                 }

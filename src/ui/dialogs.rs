@@ -1,4 +1,5 @@
 use super::*;
+use crate::notifications::Level;
 
 impl App {
     /// Blocking screen shown when the saved custom folder cannot be used.
@@ -253,10 +254,13 @@ impl App {
                 if self.running.contains_key(&id) {
                     self.alert = Some("Kill the game before deleting this instance.".into());
                 } else {
-                    if let Err(e) = inst.delete() {
-                        self.alert = Some(format!("Delete failed: {e}"));
+                    match inst.delete() {
+                        Ok(()) => {
+                            self.notifications.toast(Level::Success, "Instance deleted", format!("{} and its files were removed.", inst.name));
+                            self.selected = None;
+                        }
+                        Err(e) => self.alert = Some(format!("Delete failed: {e}")),
                     }
-                    self.selected = None;
                     reload(&mut self.instances);
                 }
             } else if !cancel {

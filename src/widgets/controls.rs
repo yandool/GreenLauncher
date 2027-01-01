@@ -48,6 +48,35 @@ pub fn icon_button(ui: &mut egui::Ui, p: &Palette, icon: Icon, tooltip: &str) ->
     response
 }
 
+/// Toolbar bell with a red unread badge, like OneClient's notification bell.
+pub fn bell_button(ui: &mut egui::Ui, p: &Palette, unread: usize) -> Response {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(34.0, 32.0), Sense::click());
+    let tip = if unread > 0 { format!("Notifications ({unread} unread)") } else { "Notifications".to_owned() };
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &tip));
+    let response = response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip);
+    let hot = response.hovered() || response.has_focus();
+    let painter = ui.painter();
+    if hot {
+        painter.rect_filled(rect, Rounding::same(8.0), p.hover);
+    }
+    let edge = if hot { p.accent } else { theme::outline(p) };
+    painter.rect_stroke(rect.shrink(0.5), Rounding::same(8.0), Stroke::new(1.0_f32, edge));
+    let icon_rect = Rect::from_center_size(rect.center(), egui::vec2(16.0, 16.0));
+    styled_icon(painter, icon_rect, Icon::Bell, p.accent, false, p);
+    if unread > 0 {
+        let label = if unread > 9 { "9+".to_owned() } else { unread.to_string() };
+        let ink = theme::readable_on(p.danger);
+        let galley = painter.layout_no_wrap(label, FontId::proportional(10.0), ink);
+        let width = (galley.size().x + 8.0).max(16.0);
+        let pill = Rect::from_min_size(egui::pos2(rect.max.x - width - 1.0, rect.min.y + 2.0), egui::vec2(width, 16.0));
+        painter.rect_filled(pill, Rounding::same(8.0), p.danger);
+        painter.rect_stroke(pill, Rounding::same(8.0), Stroke::new(1.5_f32, p.background));
+        let pos = egui::pos2(pill.center().x - galley.size().x / 2.0, pill.center().y - galley.size().y / 2.0);
+        painter.galley(pos, galley, ink);
+    }
+    response
+}
+
 /// Rounded account chip: avatar and username, or a prompt to add an account.
 pub fn account_chip(ui: &mut egui::Ui, p: &Palette, name: Option<&str>) -> Response {
     let label = name.unwrap_or("Add account");

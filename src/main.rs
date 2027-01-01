@@ -10,6 +10,7 @@ mod launch;
 mod location;
 mod modrinth;
 mod net;
+mod notifications;
 mod theme;
 mod ui;
 mod update;
